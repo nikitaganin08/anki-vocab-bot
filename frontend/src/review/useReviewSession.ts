@@ -6,10 +6,17 @@ import type { ReviewMode } from "../home/HomeView";
 
 // One round is the whole day: every grade is saved at once, so leaving midway loses nothing.
 export const ROUND_SIZE = 200;
-// A card that is due again within minutes (Again, Hard on a learning step) comes back in this
-// round after REPEAT_GAP other cards, instead of heading the next round.
+// A card that is due again within minutes (Again, Hard on a learning step) is deferred until
+// its srs_due_at passes (and at least MIN_REPEAT_GAP other cards were graded), or until the
+// main queue runs out so the user never sits waiting on a timer.
 const REPEAT_WITHIN_MS = 30 * 60 * 1000;
-const REPEAT_GAP = 3;
+const MIN_REPEAT_GAP = 3;
+
+interface DeferredItem {
+  item: ReviewSessionItem;
+  dueMs: number;
+  readyAfterGraded: number;
+}
 
 export interface CheckedAnswer {
   typed: string;
@@ -22,6 +29,7 @@ export interface Round {
   number: number;
   // Session items; "Got it" on an intro inserts a typed copy of it.
   queue: ReviewSessionItem[];
+  deferred: DeferredItem[];
   pos: number;
   // Typed questions in the round: each intro yields exactly one, so the denominator never grows.
   total: number;
@@ -42,7 +50,34 @@ interface State {
 }
 
 function newRound(number: number, queue: ReviewSessionItem[]): Round {
-  return { number, queue, pos: 0, total: queue.length, graded: 0 };
+  return { number, queue, deferred: [], pos: 0, total: queue.length, graded: 0 };
+}
+
+function pullDeferred(
+  queue: ReviewSessionItem[],
+  deferred: DeferredItem[],
+  pos: number,
+  graded: number,
+  nowMs: number,
+): { queue: ReviewSessionItem[]; deferred: DeferredItem[] } {
+  if (deferred.length === 0) {
+    return { queue, deferred };
+  }
+  const queueEmpty = pos >= queue.length;
+  let pick = -1;
+  for (let i = 0; i < deferred.length; i += 1) {
+    const candidate = deferred[i];
+    const ready = queueEmpty || (candidate.dueMs <= nowMs && graded >= candidate.readyAfterGraded);
+    if (ready && (pick === -1 || candidate.dueMs < deferred[pick].dueMs)) {
+      pick = i;
+    }
+  }
+  if (pick === -1) {
+    return { queue, deferred };
+  }
+  const nextQueue = [...queue];
+  nextQueue.splice(pos, 0, deferred[pick].item);
+  return { queue: nextQueue, deferred: deferred.filter((_, i) => i !== pick) };
 }
 
 export function useReviewSession(mode: ReviewMode) {
@@ -150,31 +185,37 @@ export function useReviewSession(mode: ReviewMode) {
       return fail(error);
     }
 
-    const capReached = state.round.graded + 1 === mode.capCards;
-    const { queue, pos } = state.round;
-    // Needs another card to come in between; the last card of a round waits for the next one.
-    const repeat =
-      !capReached &&
-      pos + 1 < queue.length &&
-      new Date(dueAt).getTime() - Date.now() < REPEAT_WITHIN_MS;
-    if (repeat) {
-      const next = [...queue];
-      next.splice(Math.min(pos + 1 + REPEAT_GAP, next.length), 0, {
-        ...item,
-        intro: false,
-        // The server moved the card on: echo its new due time or the next grade is a 409.
-        srs_due_at: dueAt,
-      });
-      setState((s) => ({
-        ...s,
-        phase: "item",
-        answer: null,
-        busy: false,
-        round: { ...s.round, queue: next, pos: pos + 1, total: s.round.total + 1, graded: s.round.graded + 1 },
-      }));
-      return;
+    const nowMs = Date.now();
+    const nextGraded = state.round.graded + 1;
+    const capReached = nextGraded === mode.capCards;
+    if (capReached) {
+      return fetchRound((items) => ({ phase: "roundEnd", next: items }));
     }
-    if (capReached || pos + 1 >= queue.length) {
+
+    const { queue, pos, deferred } = state.round;
+    const dueMs = new Date(dueAt).getTime();
+    // Needs another card to come in between; the last card of a round waits for the next one.
+    const hasMore = pos + 1 < queue.length || deferred.length > 0;
+    const repeat = hasMore && dueMs - nowMs < REPEAT_WITHIN_MS;
+    const updatedDeferred = repeat
+      ? [
+          ...deferred,
+          {
+            item: {
+              ...item,
+              intro: false,
+              // The server moved the card on: echo its new due time or the next grade is a 409.
+              srs_due_at: dueAt,
+            },
+            dueMs,
+            readyAfterGraded: nextGraded + MIN_REPEAT_GAP,
+          },
+        ]
+      : deferred;
+
+    const nextPos = pos + 1;
+    const pulled = pullDeferred(queue, updatedDeferred, nextPos, nextGraded, nowMs);
+    if (nextPos >= pulled.queue.length) {
       return fetchRound((items) => ({ phase: "roundEnd", next: items }));
     }
     setState((s) => ({
@@ -182,16 +223,25 @@ export function useReviewSession(mode: ReviewMode) {
       phase: "item",
       answer: null,
       busy: false,
-      round: { ...s.round, pos: s.round.pos + 1, graded: s.round.graded + 1 },
+      round: {
+        ...s.round,
+        queue: pulled.queue,
+        deferred: pulled.deferred,
+        pos: nextPos,
+        total: repeat ? s.round.total + 1 : s.round.total,
+        graded: nextGraded,
+      },
     }));
   }
 
   // The card is already deleted on the server: drop its remaining queue entries and move on.
   async function removeCard(): Promise<void> {
-    const { queue, pos, total } = state.round;
+    const { queue, deferred, pos, total, graded } = state.round;
     const kept = queue.filter((entry, i) => i < pos || entry.card.id !== item.card.id);
-    const round = { ...state.round, queue: kept, total: total - 1 };
-    if (pos >= kept.length) {
+    const keptDeferred = deferred.filter((entry) => entry.item.card.id !== item.card.id);
+    const pulled = pullDeferred(kept, keptDeferred, pos, graded, Date.now());
+    const round = { ...state.round, queue: pulled.queue, deferred: pulled.deferred, total: total - 1 };
+    if (pos >= pulled.queue.length) {
       setState((s) => ({ ...s, round }));
       return fetchRound((items) => ({ phase: "roundEnd", next: items }));
     }

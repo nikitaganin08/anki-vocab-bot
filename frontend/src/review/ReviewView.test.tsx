@@ -479,23 +479,24 @@ describe("ReviewView", () => {
     expect(await screen.findByText("Something that is ___ is real. ___ true.")).toBeInTheDocument();
   });
 
-  it("a card due again within minutes comes back after three other cards", async () => {
+  it("a deferred card waits for its due time and returns at the end of the queue if still not due", async () => {
     const words = ["a1", "b2", "c3", "d4", "e5"];
     mockedSession.mockResolvedValue(words.map((word, i) => item(i + 1, word, `${word} ___`)));
     mockedCheck.mockResolvedValue(checked({ verdict: "wrong", auto_rating: 1, expected: "x" }));
     renderReview();
 
     await answer("nope");
-    mockedGrade.mockResolvedValueOnce({ srs_due_at: dueIn(1), srs_state: "learning" });
+    mockedGrade.mockResolvedValueOnce({ srs_due_at: dueIn(10), srs_state: "relearning" });
     await grade(/^Again/);
-    // b2, c3, d4 first, then a1 again.
-    for (const word of ["b2", "c3", "d4"]) {
+    // All remaining cards run first because 10 minutes have not passed yet.
+    for (const word of ["b2", "c3", "d4", "e5"]) {
       expect(await screen.findByText(`${word} ___`)).toBeInTheDocument();
       await answer("nope");
       await grade(/^Good/);
     }
+    // Once the main queue ends, a1 comes back without waiting on the timer.
     expect(await screen.findByText("a1 ___")).toBeInTheDocument();
-    expect(screen.getByText("Round 1 · 5 of 6")).toBeInTheDocument();
+    expect(screen.getByText("Round 1 · 6 of 6")).toBeInTheDocument();
 
     // The repeat echoes the new due time, not the one from the session.
     const dueAfterAgain = mockedGrade.mock.results[0] && (await mockedGrade.mock.results[0].value).srs_due_at;
@@ -505,6 +506,60 @@ describe("ReviewView", () => {
       1,
       expect.objectContaining({ expected_due_at: dueAfterAgain }),
     );
+  });
+
+  it("a due deferred card still waits at least three other cards, then returns before the rest", async () => {
+    let now = Date.parse("2026-10-17T10:00:00Z");
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const words = ["a1", "b2", "c3", "d4", "e5"];
+      mockedSession.mockResolvedValue(words.map((word, i) => item(i + 1, word, `${word} ___`)));
+      mockedCheck.mockResolvedValue(checked({ verdict: "wrong", auto_rating: 1, expected: "x" }));
+      renderReview();
+
+      await answer("nope");
+      mockedGrade.mockResolvedValueOnce({ srs_due_at: dueIn(1), srs_state: "learning" });
+      await grade(/^Again/);
+
+      // Even if 2 minutes pass on b2, a1 still waits for c3 and d4 (min gap of 3 cards).
+      now += 2 * 60_000;
+      for (const word of ["b2", "c3", "d4"]) {
+        expect(await screen.findByText(`${word} ___`)).toBeInTheDocument();
+        await answer("nope");
+        await grade(/^Good/);
+      }
+      expect(await screen.findByText("a1 ___")).toBeInTheDocument();
+      expect(screen.getByText("Round 1 · 5 of 6")).toBeInTheDocument();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("deferred cards come back in earliest-due order", async () => {
+    const words = ["a1", "b2", "c3"];
+    mockedSession.mockResolvedValue(words.map((word, i) => item(i + 1, word, `${word} ___`)));
+    mockedCheck.mockResolvedValue(checked({ verdict: "wrong", auto_rating: 1, expected: "x" }));
+    renderReview();
+
+    // a1 is due in 10m, b2 is due in 1m.
+    await answer("nope");
+    mockedGrade.mockResolvedValueOnce({ srs_due_at: dueIn(10), srs_state: "relearning" });
+    await grade(/^Again/);
+
+    expect(await screen.findByText("b2 ___")).toBeInTheDocument();
+    await answer("nope");
+    mockedGrade.mockResolvedValueOnce({ srs_due_at: dueIn(1), srs_state: "learning" });
+    await grade(/^Again/);
+
+    expect(await screen.findByText("c3 ___")).toBeInTheDocument();
+    await answer("nope");
+    await grade(/^Good/);
+
+    // b2 (1m) comes before a1 (10m).
+    expect(await screen.findByText("b2 ___")).toBeInTheDocument();
+    await answer("nope");
+    await grade(/^Good/);
+    expect(await screen.findByText("a1 ___")).toBeInTheDocument();
   });
 
   it("the last card of a round is not repeated inside it", async () => {
