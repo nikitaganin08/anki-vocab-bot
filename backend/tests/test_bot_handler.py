@@ -398,7 +398,7 @@ def test_rare_word_sends_learn_prompt() -> None:
     asyncio.run(handler.handle_message(message))
 
     assert len(message.answers) == 2
-    assert message.answers[1] == "Rare word (2/10). Learn it?"
+    assert message.answers[1] == "Frequency 2/10. Learn it?"
     markup = message.reply_markups[1]
     assert markup is not None
     buttons = markup.inline_keyboard[0]

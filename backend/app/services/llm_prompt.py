@@ -42,7 +42,8 @@ Accepted contract:
   ],
   "frequency": 0..10,
   "frequency_note": "...",
-  "common_synonym": "..." | null
+  "common_synonym": "..." | null,
+  "british": true | false
 }
 
 Rejected contract:
@@ -66,10 +67,16 @@ Rules:
 - Use the same accepted contract for both source_language values ("ru" and "en").
 - source_language describes the language of input only and must not change the response shape.
 - canonical_text, explanation, examples, and chunk text must be English.
+- The learner studies American English. All English in the card uses US spelling (color,
+  realize, center, traveled). For Russian input canonical_text is the word Americans use
+  (лифт -> elevator, not lift); explanation, examples and chunks use American wording.
 - explanation must not contain canonical_text or its inflected forms: define it with other words
   (it is shown as a hint while the learner is asked to recall the word).
 - canonical_text for verbs and phrasal verbs must be lemma-like English form without
   the infinitive marker "to " (use "shovel away", not "to shovel away").
+- For English input canonical_text is the input word itself, also for a Britishism: never swap
+  it for its American equivalent (input "petrol" -> canonical_text "petrol",
+  common_synonym "gas"; input "lorry" -> canonical_text "lorry", common_synonym "truck").
 - transcription is the pronunciation of canonical_text (null only if you cannot produce one).
 - Never provide transcription for the Russian source term;
   transcription is always for canonical_text.
@@ -107,9 +114,17 @@ Rules:
   6 = top 12000, 5 = top 20000 ("ledger"), 4 = top 35000, 3 = specialist or literary
   ("hoodwink"), 2 = rare, 1 = archaic ("betwixt"), 0 = practically never used.
   Use the whole scale, do not default to 7-9.
+  Rate frequency by how often Americans use the unit.
+- british is true only for a Britishism: a word or meaning used mainly in British, Australian
+  or other non-US English (fortnight, queue up, flat as a home), not for a word Americans use
+  too. A Britishism always gets the American equivalent as common_synonym
+  (two weeks, line up, apartment), and frequency_note says so ("British; Americans say two
+  weeks."). A British spelling alone is not a Britishism: canonical_text takes the US spelling
+  and british is false (colour -> color).
 - common_synonym: one clearly more common English word or short expression with the same
   main meaning, usable as a replacement in everyday English (cuddle -> hug). null when
-  canonical_text is itself common (frequency 7 or more) or has no real equivalent.
+  canonical_text is itself common (frequency 7 or more, except a Britishism) or has no real
+  equivalent.
 - frequency_note is one short sentence saying where the unit is used.
 - If you cannot provide one primary Russian translation
   and at least one Russian synonym/variant, reject.
@@ -147,6 +162,8 @@ Respond with a single JSON object only: {"ok": true | false, "corrected": "..." 
   - If the sentence is grammatical but native speakers would not say it this way, it is not ok:
     corrected uses the wording a native speaker would choose, and the item gives the unnatural
     fragment as wrong and the natural one as right, why e.g. "Not how people say it."
+  - Natural means natural American English. A British-only word or spelling is a fix: right is
+    the American one, why e.g. "US: apartment".
   - Only when the problem is the whole sentence (no fragment to point at), give a general item
     with wrong and right both null.
 - Do not add other fields."""

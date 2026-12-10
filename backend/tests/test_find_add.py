@@ -89,7 +89,7 @@ def test_add_button_for_a_rare_word_also_asks_to_learn_it() -> None:
     _run(callback, ApplyStub(CardServiceResult(status="created", card=card)))
 
     prompt, _, markup = callback.message.answers[1]
-    assert "Rare word (2/10)" in prompt
+    assert "Frequency 2/10" in prompt
     assert markup is not None
     assert [b.callback_data for row in markup.inline_keyboard for b in row] == [
         "learn:3",

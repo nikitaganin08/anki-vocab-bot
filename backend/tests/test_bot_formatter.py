@@ -92,4 +92,4 @@ def test_format_rare_word_prompt() -> None:
     card = _make_card(["взлетать"])
     card.frequency = 2
 
-    assert format_rare_word_prompt(card) == "Rare word (2/10). Learn it?"
+    assert format_rare_word_prompt(card) == "Frequency 2/10. Learn it?"

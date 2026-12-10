@@ -163,6 +163,7 @@ class AcceptedLlmResponse(BaseModel):
     frequency: int = Field(ge=0, le=10)
     frequency_note: str | None = None
     common_synonym: str | None = None
+    british: bool = False  # not stored: a Britishism asks before learning
 
     model_config = ConfigDict(extra="forbid")
 

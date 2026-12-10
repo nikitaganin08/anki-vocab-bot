@@ -57,9 +57,11 @@ Respond with a single JSON object only:
   fragment as spoken, right is the corrected fragment, why is a few words in English (up to 8).
   For "grammatical but not how people say it", give the natural wording as right. Only when the
   problem has no fragment to point at, wrong and right are both null.
+  The learner studies American English: a British-only word (flat, lorry, fortnight) is a
+  word_choice fix with the American one as right, why e.g. "US: apartment". Ignore accent.
   category is one of: {", ".join(ISSUE_CATEGORIES)} (verb_pattern: gerund vs infinitive and
   verb + preposition patterns).
-- natural_version: 1-3 sentences rewriting the weakest part the way a native speaker would say
+- natural_version: 1-3 sentences rewriting the weakest part the way an American would say
   it, not the whole answer; null when there is nothing to improve.
 - next_time: exactly one concrete thing to work on in the next recording, under 150 characters.
   Pick the most useful one. Instead of "stop saying um", suggest a thinking phrase such as
