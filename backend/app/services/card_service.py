@@ -71,7 +71,9 @@ def apply_source_text(
         frequency=llm_result.frequency,
         frequency_note=llm_result.frequency_note,
         common_synonym=llm_result.common_synonym,
-        is_learning=llm_result.frequency >= get_app_settings(session).learn_threshold,
+        # A Britishism asks before learning, like a rare word, offering the American synonym.
+        is_learning=not llm_result.british
+        and llm_result.frequency >= get_app_settings(session).learn_threshold,
         llm_model=openrouter_client.model,
     )
     session.add(card)

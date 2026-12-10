@@ -22,6 +22,7 @@ Rules:
 - each candidate must contain 1 to 8 tokens.
 - Do not return a definition, explanation, or translation gloss instead of the lexical unit itself.
 - Prefer established lexical units over literal paraphrases.
+- Return American English units (elevator, not lift; apartment, not flat).
 - For verbs and phrasal verbs, return the lemma-like form without the infinitive marker "to ".
 - Order candidates from most likely to less likely.
 - If the description is too vague or you cannot infer at least 3 plausible lexical units,

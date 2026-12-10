@@ -196,6 +196,22 @@ def test_rare_word_is_not_learning(session: Session) -> None:
     assert result.card.is_learning is False
 
 
+def test_frequent_britishism_asks_first(session: Session) -> None:
+    response = make_accepted_response(frequency=7, common_synonym="put off", british=True)
+    result = apply_source_text(session, FakeGenerator(result=response), "take off")
+
+    assert result.card is not None
+    assert result.card.is_learning is False
+
+
+def test_frequent_word_with_a_synonym_is_learning(session: Session) -> None:
+    response = make_accepted_response(frequency=7, common_synonym="put off")
+    result = apply_source_text(session, FakeGenerator(result=response), "take off")
+
+    assert result.card is not None
+    assert result.card.is_learning is True
+
+
 def test_frequent_word_is_learning(session: Session) -> None:
     chunks = [{"text": "take off your shoes", "target": "take off", "translation": "снять обувь"}]
     generator = FakeGenerator(result=make_accepted_response(frequency=3, chunks=chunks))

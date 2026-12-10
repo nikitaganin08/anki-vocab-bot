@@ -55,9 +55,9 @@ def format_duplicate_message(card: Card) -> str:
 
 
 def format_rare_word_prompt(card: Card) -> str:
-    text = f"Rare word ({card.frequency}/10). Learn it?"
+    text = f"Frequency {card.frequency}/10. Learn it?"
     if card.common_synonym:
-        text += f"\nA more common word with the same meaning: {card.common_synonym}."
+        text += f"\nMore common in American English: {card.common_synonym}."
     return text
 
 

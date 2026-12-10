@@ -113,7 +113,7 @@ The app receives words and stable expressions from Telegram, generates learning 
 11. If a canonical duplicate is found, the backend returns the existing card and marks it as already in the dictionary.
 12. Otherwise, the backend stores the card in SQLite.
 13. The backend renders and sends the Telegram response from stored structured fields.
-14. Cards with `frequency >= learn_threshold` (`app_settings`, default 3) are stored with `is_learning = true`; rarer cards are stored with `is_learning = false` and the bot asks "Rare word (N/10). Learn it?" with "Learn" / "Skip" inline buttons (`learn:<id>` / `skip:<id>`) (also on a duplicate of a not-learning card). When the card has a `common_synonym`, the prompt names it and adds a "Use “<synonym>”" button (`alt:<id>`): the synonym is added (or found) as a learning card, the bot sends its card message to the chat, and the rare card stays in the dictionary as not learning.
+14. Cards with `frequency >= learn_threshold` (`app_settings`, default 3) are stored with `is_learning = true`; rarer cards and Britishisms (`british` from the LLM, not stored) are stored with `is_learning = false` and the bot asks "Frequency N/10. Learn it?" with "Learn" / "Skip" inline buttons (`learn:<id>` / `skip:<id>`) (also on a duplicate of a not-learning card). When the card has a `common_synonym`, the prompt names it ("More common in American English: …") and adds a "Use “<synonym>”" button (`alt:<id>`): the synonym is added (or found) as a learning card, the bot sends its card message to the chat, and the rare card stays in the dictionary as not learning.
 15. Learning cards enter the FSRS review queue in the Mini App.
 16. `/find <description>` lists up to a few candidate words with one "Add “word”" button each (`add:<word>`, only words that fit Telegram's 64-byte callback data); a press runs the same flow as sending that word (card message, rare-word prompt), rate-limited like messages.
 
@@ -161,6 +161,7 @@ Accepted result:
 - `frequency`
 - `frequency_note`
 - `common_synonym` (optional)
+- `british` (default false; not stored)
 
 Rejected result:
 - `accepted = false`
@@ -192,6 +193,7 @@ Validation rules:
 - `word_family` has at most 3 items
 - `frequency` must be in range `0..10`; the prompt anchors it to word rank in general English (10 = top 1000, 8 = top 5000, 5 = top 20000, 3 = specialist or literary, 0 = never used) and tells the model to use the whole scale. It is still the model's estimate, and cards stored before this keep their old, generous values (most 7-9)
 - `common_synonym` is a clearly more common English word or short expression with the same main meaning, or `null` (also when it equals `canonical_text` or contains Cyrillic); stored on the card and used only by the rare-word prompt
+- the learner studies American English: US spelling everywhere (`colour` → `color`), Russian input maps to the American word (лифт → `elevator`), `frequency` is rated by American usage; an English Britishism stays `canonical_text` with `british = true` and the American equivalent as `common_synonym` (`lorry` → `truck`), a British spelling alone is not one. The sentence check, speaking feedback and `/find` also treat British-only words and spellings as fixes or avoid them
 - the prompt tells the LLM to reject function words on their own (articles, pronouns, auxiliaries, prepositions, conjunctions)
 
 ## Data Model
