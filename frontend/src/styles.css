@@ -369,7 +369,8 @@ input[type="radio"]:focus-visible {
   gap: 12px;
 }
 
-.review-screen > .info-chip {
+.review-screen > .info-chip,
+.review-card > .info-chip {
   justify-self: start;
 }
 

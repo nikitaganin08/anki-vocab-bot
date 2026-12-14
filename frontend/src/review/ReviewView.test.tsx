@@ -38,6 +38,7 @@ function card(id: number, word: string): Card {
     source_text: word,
     source_language: "en",
     entry_type: "word",
+    part_of_speech: null,
     canonical_text: word,
     canonical_text_normalized: word,
     transcription: "/ɡɪv/",
@@ -783,6 +784,19 @@ describe("ReviewView", () => {
     renderReview();
 
     expect(await screen.findByRole("textbox", { name: "Answer" })).toHaveAttribute("placeholder", "Type in English");
+  });
+
+  it.each([
+    ["word", "verb", "Verb"],
+    ["phrasal_verb", null, "Phrasal verb"],
+  ] as const)("question chip for a %s card", async (entryType, pos, label) => {
+    const question = item(1, "give", "___ up");
+    question.card.entry_type = entryType;
+    question.card.part_of_speech = pos;
+    mockedSession.mockResolvedValue([question]);
+    renderReview();
+
+    expect(await screen.findByText(label, { selector: ".info-chip" })).toBeInTheDocument();
   });
 });
 

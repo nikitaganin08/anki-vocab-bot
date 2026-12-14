@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { ReviewSessionItem } from "../api/types";
+import { cardTypeLabel } from "../entryTypes";
 import { maskWord } from "./maskWord";
 import type { Round } from "./useReviewSession";
 
@@ -36,6 +37,7 @@ export function QuestionCard({ item, round, estMinutes, busy, onCheck }: Questio
       </header>
 
       <section className="surface-panel review-card">
+        <span className="info-chip">{cardTypeLabel(item.card)}</span>
         <p className="review-masked">{prompt.masked}</p>
         {prompt.hint_translation ? <p className="section-label">{prompt.hint_translation}</p> : null}
         {/* T1: a chunk's own translation can be too figurative to point at the word. */}

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { getSettings } from "../api/client";
 import type { Card } from "../api/types";
 import { DeleteCardDialog } from "../components/DeleteCardDialog";
-import { entryTypeLabel } from "../entryTypes";
+import { cardTypeLabel } from "../entryTypes";
 import { canSpeak, playPronunciation } from "./speak";
 
 // Tabler "volume" outline icon (MIT), 24x24.
@@ -52,7 +52,7 @@ export function CardDetails({ card, lead }: { card: Card; lead?: ReactNode }): J
         <h2>{card.canonical_text}</h2>
         <SpeakerButton card={card} />
         {card.transcription ? <span className="section-label">{card.transcription}</span> : null}
-        <span className="info-chip">{entryTypeLabel(card.entry_type)}</span>
+        <span className="info-chip">{cardTypeLabel(card)}</span>
       </div>
       <p>{card.translation_variants.join(", ")}</p>
       {card.explanation ? <p>{card.explanation}</p> : null}

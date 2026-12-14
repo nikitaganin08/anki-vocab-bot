@@ -29,6 +29,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     source_text: "turn down",
     source_language: "en",
     entry_type: "phrasal_verb",
+    part_of_speech: null,
     canonical_text: "turn down",
     canonical_text_normalized: "turn down",
     transcription: "/tɝn daʊn/",

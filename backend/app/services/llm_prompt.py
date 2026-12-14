@@ -43,7 +43,8 @@ Accepted contract:
   "frequency": 0..10,
   "frequency_note": "...",
   "common_synonym": "..." | null,
-  "british": true | false
+  "british": true | false,
+  "part_of_speech": "noun" | "verb" | "adjective" | "adverb" | "interjection" | null
 }
 
 Rejected contract:
@@ -64,6 +65,8 @@ Rules:
   its words (kick the bucket); "proverb" is a proverb or saying (better late than never);
   "expression" is any other stable phrase: linking phrases, fixed pairs, set phrases
   (by the way, back and forth).
+- part_of_speech is the part of speech of canonical_text in the meaning on the card, for
+  entry_type "word" only; null for every multi-word entry_type.
 - Use the same accepted contract for both source_language values ("ru" and "en").
 - source_language describes the language of input only and must not change the response shape.
 - canonical_text, explanation, examples, and chunk text must be English.
