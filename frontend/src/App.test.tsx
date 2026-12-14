@@ -38,6 +38,7 @@ const cardsPayload = {
       source_text: "take off",
       source_language: "en",
       entry_type: "phrasal_verb",
+      part_of_speech: null,
       canonical_text: "take off",
       canonical_text_normalized: "take off",
       transcription: "/teik of/",

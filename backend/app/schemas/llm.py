@@ -147,6 +147,9 @@ def valid_chunks(value: Any) -> Any:
     return valid[:5]
 
 
+PARTS_OF_SPEECH = frozenset({"noun", "verb", "adjective", "adverb", "interjection"})
+
+
 class AcceptedLlmResponse(BaseModel):
     accepted: Literal[True]
     source_language: SourceLanguage
@@ -164,8 +167,15 @@ class AcceptedLlmResponse(BaseModel):
     frequency_note: str | None = None
     common_synonym: str | None = None
     british: bool = False  # not stored: a Britishism asks before learning
+    part_of_speech: str | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("part_of_speech")
+    @classmethod
+    def normalize_part_of_speech(cls, value: str | None) -> str | None:
+        value = (value or "").strip().casefold()
+        return value if value in PARTS_OF_SPEECH else None
 
     @field_validator("common_synonym")
     @classmethod
@@ -238,6 +248,8 @@ class AcceptedLlmResponse(BaseModel):
         self.word_family = [
             item for item in self.word_family if item.word.casefold() != canonical_text_casefolded
         ]
+        if self.entry_type != EntryType.WORD:
+            self.part_of_speech = None
 
         if self.entry_type in {
             EntryType.WORD,

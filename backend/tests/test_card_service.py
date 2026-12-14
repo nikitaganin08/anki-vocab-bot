@@ -221,3 +221,19 @@ def test_frequent_word_is_learning(session: Session) -> None:
     assert result.card is not None
     assert result.card.is_learning is True
     assert result.card.chunks_json == chunks
+
+
+def test_part_of_speech_is_stored_for_a_word_only(session: Session) -> None:
+    word = make_accepted_response(entry_type="word", canonical_text="recognize")
+    data = word.model_dump() | {"part_of_speech": " Verb "}
+    word = type(word).model_validate(data)
+    assert word.part_of_speech == "verb"
+    assert type(word).model_validate(data | {"part_of_speech": "pronoun"}).part_of_speech is None
+
+    result = apply_source_text(session, FakeGenerator(result=word), "recognize")
+    assert result.card is not None
+    assert result.card.part_of_speech == "verb"
+
+    phrase = make_accepted_response(part_of_speech="verb")  # default entry_type is a phrasal verb
+    assert phrase.entry_type != "word"
+    assert phrase.part_of_speech is None

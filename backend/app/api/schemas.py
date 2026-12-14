@@ -16,6 +16,7 @@ class CardResponse(BaseModel):
     source_text: str
     source_language: SourceLanguage
     entry_type: EntryType
+    part_of_speech: str | None
     canonical_text: str
     canonical_text_normalized: str
     transcription: str | None
@@ -40,6 +41,7 @@ class CardResponse(BaseModel):
             source_text=c.source_text,
             source_language=c.source_language,
             entry_type=c.entry_type,
+            part_of_speech=c.part_of_speech,
             canonical_text=c.canonical_text,
             canonical_text_normalized=c.canonical_text_normalized,
             transcription=c.transcription,

@@ -25,6 +25,8 @@ export interface Card {
   source_text: string;
   source_language: SourceLanguage;
   entry_type: EntryType;
+  // Only for single words: noun, verb, adjective, adverb or interjection.
+  part_of_speech: string | null;
   canonical_text: string;
   canonical_text_normalized: string;
   transcription: string | null;
