@@ -12,7 +12,7 @@ from aiogram.exceptions import TelegramAPIError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.bot.handler import _web_app_keyboard
+from app.bot.handler import ANOTHER_TOPIC_KEYBOARD, _web_app_keyboard
 from app.core.config import get_settings
 from app.models.app_settings import AppSettings
 from app.models.review_log import ReviewLogEntry
@@ -200,7 +200,9 @@ async def send_speaking_reminder_if_due(
     if text is None:
         return False
     chat_id = get_settings().telegram_allowed_user_id
-    message = await bot.send_message(chat_id, text, parse_mode="HTML")
+    message = await bot.send_message(
+        chat_id, text, parse_mode="HTML", reply_markup=ANOTHER_TOPIC_KEYBOARD
+    )
     with session_factory() as session:
         settings = get_app_settings(session)
         previous = settings.speaking_reminder_message_id

@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.bot.handler import (
+    ANOTHER_TOPIC_KEYBOARD,
     RECORDING_FAILED,
     RETRY_KEYBOARD,
     TelegramRecordingHandler,
@@ -35,6 +36,7 @@ from app.services.app_settings import get_app_settings
 from app.services.speaking import (
     RecordingReply,
     analyse_recording,
+    another_topic,
     count_fillers,
     pick_words,
     prepare_reminder,
@@ -167,6 +169,27 @@ def test_topic_prompt_gets_recent_topics_once_each(session: Session) -> None:
     assert stub.calls[0][2] == ["a hobby", "a trip"]
     messages = build_speaking_topic_messages(["x"], False, ["a hobby", "a trip"])
     assert messages[1]["content"].endswith("recent topics:\n- a hobby\n- a trip")
+
+
+def test_another_topic_keeps_the_words_and_avoids_the_old_topic(session: Session) -> None:
+    _cards(session)
+    today_prompt(session, TopicStub(), _moscow(12, 9))
+    words = get_app_settings(session).speaking_prompt_words_json
+    new = SpeakingTopic(topic="a rainy weekend", questions=["What did you do?", "Why?"])
+    calls: list[tuple[list[str], bool, list[str]]] = []
+
+    def stub(words: list[str], story_day: bool, recent: list[str]) -> SpeakingTopic:
+        calls.append((words, story_day, recent))
+        return new
+
+    text = another_topic(session, stub, _moscow(12, 10))
+
+    settings = get_app_settings(session)
+    assert "A rainy weekend" in text
+    assert settings.speaking_prompt_words_json == words
+    assert SpeakingTopic.model_validate_json(settings.speaking_prompt or "") == new
+    assert calls[0][0] == [w["word"] for w in json.loads(words)]
+    assert calls[0][2][0] == TOPIC.topic
 
 
 def test_speak_command_lifts_the_backoff(session: Session) -> None:
@@ -589,11 +612,26 @@ def test_try_again_takes_the_recording_from_the_failure_reply() -> None:
 def test_speak_command_replies_with_the_prompt() -> None:
     message = FakeMessage()
     asyncio.run(
-        TelegramSpeakHandler(TELEGRAM_ALLOWED_USER_ID, lambda: "Speaking practice").handle_message(
-            message
-        )
+        TelegramSpeakHandler(
+            TELEGRAM_ALLOWED_USER_ID, lambda: "Speaking practice", lambda: "New"
+        ).handle_message(message)
     )
-    assert message.answers == [("Speaking practice", {"parse_mode": "HTML"})]
+    assert message.answers == [
+        ("Speaking practice", {"parse_mode": "HTML", "reply_markup": ANOTHER_TOPIC_KEYBOARD})
+    ]
+
+
+def test_another_topic_button_edits_the_prompt() -> None:
+    callback = FakeCallback(None)
+    edits: list[tuple[str, dict[str, Any]]] = []
+
+    async def edit_text(text: str, **kwargs: Any) -> None:
+        edits.append((text, kwargs))
+
+    callback.message.edit_text = edit_text
+    handler = TelegramSpeakHandler(TELEGRAM_ALLOWED_USER_ID, lambda: "Old", lambda: "New topic")
+    asyncio.run(handler.handle_another_topic(callback))
+    assert edits == [("New topic", {"parse_mode": "HTML", "reply_markup": ANOTHER_TOPIC_KEYBOARD})]
 
 
 def test_client_sends_audio_with_no_data_collection() -> None:
