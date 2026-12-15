@@ -10,6 +10,7 @@ from aiogram.filters import Command
 from aiogram.types import MenuButtonWebApp, WebAppInfo
 
 from app.bot.handler import (
+    ANOTHER_TOPIC,
     RETRY_SPEAKING,
     SynonymSwap,
     TelegramAddCallbackHandler,
@@ -31,6 +32,7 @@ from app.services.speaking import (
     GenerateTopic,
     RecordingReply,
     analyse_recording,
+    another_topic,
     prompt_for_speak_command,
     remember_feedback,
 )
@@ -90,6 +92,14 @@ def _build_speak_prompt(client: OpenRouterClient) -> Callable[[], str]:
             )
 
     return get_prompt
+
+
+def _build_another_topic(client: OpenRouterClient) -> Callable[[], str]:
+    def get_another_topic() -> str:
+        with SessionLocal() as session:
+            return another_topic(session, client.generate_speaking_topic, datetime.now(UTC))
+
+    return get_another_topic
 
 
 def _build_analyse_recording(
@@ -167,6 +177,10 @@ def build_bot_router(
     @router.message(F.voice | F.video_note)
     async def handle_recording(message) -> None:
         await recording_handler.handle_message(message)
+
+    @router.callback_query(F.data == ANOTHER_TOPIC)
+    async def handle_another_topic(callback) -> None:
+        await speak_handler.handle_another_topic(callback)
 
     @router.callback_query(F.data == RETRY_SPEAKING)
     async def handle_retry_speaking(callback) -> None:
@@ -260,6 +274,7 @@ def build_bot_runtime() -> BotRuntime:
             TelegramSpeakHandler(
                 allowed_user_id=settings.telegram_allowed_user_id,
                 get_prompt=_build_speak_prompt(openrouter_client),
+                get_another_topic=_build_another_topic(openrouter_client),
             ),
             TelegramRecordingHandler(
                 allowed_user_id=settings.telegram_allowed_user_id,

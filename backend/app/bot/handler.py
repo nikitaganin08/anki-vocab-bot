@@ -290,6 +290,7 @@ class TelegramSpeakHandler:
 
     allowed_user_id: int
     get_prompt: Callable[[], str]
+    get_another_topic: Callable[[], str]
 
     async def handle_message(self, message: Any) -> None:
         if TelegramTextHandler._extract_user_id(message) != self.allowed_user_id:
@@ -299,7 +300,27 @@ class TelegramSpeakHandler:
         except OpenRouterError as exc:
             await message.answer(exc.user_message)
             return
-        await message.answer(text, parse_mode="HTML")
+        await message.answer(text, parse_mode="HTML", reply_markup=ANOTHER_TOPIC_KEYBOARD)
+
+    async def handle_another_topic(self, callback: Any) -> None:
+        """Replaces today's topic (same words) and edits the prompt message in place."""
+        if TelegramTextHandler._extract_user_id(callback) != self.allowed_user_id:
+            return
+        await callback.answer("Picking another topic…")
+        try:
+            text = await asyncio.to_thread(self.get_another_topic)
+        except OpenRouterError as exc:
+            await callback.message.answer(exc.user_message)
+            return
+        await callback.message.edit_text(
+            text, parse_mode="HTML", reply_markup=ANOTHER_TOPIC_KEYBOARD
+        )
+
+
+ANOTHER_TOPIC = "another_topic"
+ANOTHER_TOPIC_KEYBOARD = InlineKeyboardMarkup(
+    inline_keyboard=[[InlineKeyboardButton(text="🔄 Another topic", callback_data=ANOTHER_TOPIC)]]
+)
 
 
 RECORDING_FORMATS = {"voice": "ogg", "video_note": "mp4"}

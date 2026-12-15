@@ -191,6 +191,12 @@ def today_prompt(
         settings.speaking_prompt_words_json = json.dumps(words, ensure_ascii=False)
         settings.speaking_prompt_on = day.today
         session.commit()
+    return _render_today(session, settings, topic, follow_up=follow_up)
+
+
+def _render_today(
+    session: Session, settings: AppSettings, topic: SpeakingTopic, *, follow_up: bool = False
+) -> str:
     latest = latest_session(session)
     return render_prompt(
         topic,
@@ -198,6 +204,24 @@ def today_prompt(
         latest.next_time if latest else None,
         follow_up=follow_up,
     )
+
+
+def another_topic(session: Session, generate_topic: GenerateTopic, now: datetime) -> str:
+    """ "Another topic": a new topic for today with the same words; the old one is avoided."""
+    settings = get_app_settings(session)
+    day = local_day(settings, now)
+    current = _today_topic(settings, day.today)
+    if current is None:
+        return today_prompt(session, generate_topic, now)
+    words = json.loads(settings.speaking_prompt_words_json)
+    topic = generate_topic(
+        [str(w["word"]) for w in words],
+        day.today.weekday() == STORY_WEEKDAY,
+        [current.topic, *recent_topics(session, now)],
+    )
+    settings.speaking_prompt = topic.model_dump_json()
+    session.commit()
+    return _render_today(session, settings, topic)
 
 
 def prompt_for_speak_command(session: Session, generate_topic: GenerateTopic, now: datetime) -> str:
