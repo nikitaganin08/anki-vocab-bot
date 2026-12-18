@@ -27,6 +27,17 @@ def test_synonym_is_kept_and_dropped_when_equal_to_the_word() -> None:
     assert type(_make_accepted_llm_response("cuddle")).model_validate(data).common_synonym is None
 
 
+def test_common_word_gets_no_synonym_unless_british() -> None:
+    model = type(_make_accepted_llm_response("cuddle"))
+    data = _make_accepted_llm_response("recognize", entry_type="word").model_dump()
+    data.update(common_synonym="identify", frequency=7)
+    assert model.model_validate(data).common_synonym is None
+    data.update(frequency=6)
+    assert model.model_validate(data).common_synonym == "identify"
+    data.update(canonical_text="petrol", common_synonym="gas", frequency=7, british=True)
+    assert model.model_validate(data).common_synonym == "gas"
+
+
 def test_rare_prompt_offers_the_synonym() -> None:
     card = make_card(frequency=4, canonical_text="cuddle", common_synonym="hug", id=7)
 

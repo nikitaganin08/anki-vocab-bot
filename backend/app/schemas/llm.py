@@ -147,6 +147,7 @@ def valid_chunks(value: Any) -> Any:
     return valid[:5]
 
 
+COMMON_FREQUENCY = 7  # from here on a card gets no common_synonym (see the prompt)
 PARTS_OF_SPEECH = frozenset({"noun", "verb", "adjective", "adverb", "interjection"})
 
 
@@ -244,6 +245,10 @@ class AcceptedLlmResponse(BaseModel):
     def validate_contract_semantics(self) -> "AcceptedLlmResponse":
         canonical_text_casefolded = self.canonical_text.casefold()
         if self.common_synonym and self.common_synonym.casefold() == canonical_text_casefolded:
+            self.common_synonym = None
+        # The prompt rule, enforced: a common word needs no "more common" synonym (Haiku often
+        # adds one anyway, recognize -> identify); a Britishism keeps its American equivalent.
+        if self.frequency >= COMMON_FREQUENCY and not self.british:
             self.common_synonym = None
         self.word_family = [
             item for item in self.word_family if item.word.casefold() != canonical_text_casefolded
