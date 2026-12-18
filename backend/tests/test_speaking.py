@@ -267,6 +267,27 @@ def test_analyse_recording_stores_findings_not_media(session: Session) -> None:
     ]
 
 
+def test_worth_learning_offers_only_phrases_not_in_the_dictionary(session: Session) -> None:
+    _cards(session)
+    feedback = _feedback(
+        worth_learning=[" Make a decision ", "LINGER", "make a decision", "put off", "x", "y"]
+    )
+    assert feedback.worth_learning == ["Make a decision", "LINGER", "put off"]
+
+    reply = analyse_recording(
+        session,
+        lambda **_: feedback,
+        audio=b"OggS...",
+        kind="voice",
+        audio_format="ogg",
+        duration_seconds=30,
+        llm_model="m",
+        now=_moscow(12, 17),
+    )
+
+    assert reply.suggestions == ["Make a decision", "put off"]
+
+
 def test_recording_in_reply_to_feedback_continues_the_session(session: Session) -> None:
     _cards(session)
     today_prompt(session, TopicStub(), _moscow(12, 15))
@@ -526,8 +547,20 @@ def test_voice_and_video_note_are_analysed_in_memory() -> None:
         (b"audio-bytes", "voice", "ogg", 47, 555, None),
         (b"audio-bytes", "video_note", "mp4", 42, 555, None),
     ]
-    assert voice.answers == [("<b>Feedback</b>", {"parse_mode": "HTML"})]
+    assert voice.answers == [("<b>Feedback</b>", {"parse_mode": "HTML", "reply_markup": None})]
     assert remembered == [(9, 777), (9, 777)] and voice.deleted == []
+
+
+def test_feedback_offers_add_buttons_for_suggestions() -> None:
+    def analyse(*_: Any) -> RecordingReply:
+        return RecordingReply("<b>Feedback</b>", session_id=9, suggestions=["put off"])
+
+    voice = FakeMessage(voice=SimpleNamespace(duration=47, file_id="v"))
+    _handle(_recording_handler(analyse, []), voice)
+
+    markup = voice.answers[0][1]["reply_markup"]
+    button = markup.inline_keyboard[0][0]
+    assert (button.text, button.callback_data) == ("Add “put off”", "add:put off")
 
 
 def test_reply_to_a_feedback_continues_it_and_replaces_the_old_feedback() -> None:
@@ -601,7 +634,7 @@ def test_try_again_takes_the_recording_from_the_failure_reply() -> None:
 
     asyncio.run(retry())
     assert callback.deleted and callback.answers == [("Checking again…", {})]
-    assert voice.answers[-1] == ("<b>Feedback</b>", {"parse_mode": "HTML"})
+    assert voice.answers[-1] == ("<b>Feedback</b>", {"parse_mode": "HTML", "reply_markup": None})
     assert len(voice.downloads) == 2
 
     gone = FakeCallback(None)

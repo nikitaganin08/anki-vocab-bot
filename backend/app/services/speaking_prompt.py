@@ -46,7 +46,7 @@ Respond with a single JSON object only:
 {{"ok": true, "transcript": "...", "words_used": [{{"word": "...", "used": true}}],
 "fixes": [{{"wrong": "..." | null, "right": "..." | null, "why": "...", "category": "..."}}],
 "natural_version": "..." | null, "next_time": "...",
-"focus_check": "better" | "same" | "worse" | null}}
+"focus_check": "better" | "same" | "worse" | null, "worth_learning": ["..."]}}
 - transcript: verbatim, exactly as spoken, keeping repetitions and every hesitation sound. Write
   hesitation sounds only as um, uh, er or mm (never in Cyrillic, never as "...").
 - words_used: one item per given word, in the given order; used is true when the learner said
@@ -68,9 +68,16 @@ Respond with a single JSON object only:
   "let me think" or "the thing is".
 - focus_check: whether the learner followed last time's focus: better, same or worse; null when
   there is no last focus or the recording gives no chance to tell.
+- worth_learning: at most 3 stable lexical units worth a vocabulary card, taken from your right
+  fragments and natural_version: collocations, phrasal verbs, idioms, fixed phrases or a useful
+  single word the learner got wrong or did not know (make a decision, put off, the thing is).
+  Each in its dictionary form (make a decision, not made a decision), 1-6 words, no pronouns
+  where a placeholder fits (keep in touch, not keep in touch with him). Skip trivial ones a B2
+  learner knows (go home, very good) and the given words. [] when there is nothing worth it.
 - When an earlier part is given, this recording continues the same answer after a pause and the
-  earlier part was already reviewed: transcript and fixes cover only this recording; words_used,
-  natural_version, next_time and focus_check cover the whole answer, earlier part included.
+  earlier part was already reviewed: transcript, fixes and worth_learning cover only this
+  recording; words_used, natural_version, next_time and focus_check cover the whole answer,
+  earlier part included.
 - If there is no English speech in the recording (silence, noise, another language), respond
   {{"ok": false, "message_for_user": "..."}} with one short English sentence.
 - Do not add other fields."""

@@ -11,7 +11,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
 from html import escape as html_escape
@@ -25,6 +25,7 @@ from app.models.card import Card
 from app.models.speaking import SpeakingIssue, SpeakingSession
 from app.schemas.speaking import SpeakingFix, SpeakingRejected, SpeakingResult, SpeakingTopic
 from app.services.app_settings import get_app_settings
+from app.services.card_service import normalize_canonical_text
 from app.services.srs import DAY_START_HOUR, as_utc
 
 FIRST_HOUR = 15
@@ -299,6 +300,19 @@ class RecordingReply:
     session_id: int | None = None
     # The old feedback of a continued session, replaced by this reply.
     replaces: int | None = None
+    # Phrases worth a card that are not in the dictionary yet ("Add" buttons).
+    suggestions: list[str] = field(default_factory=list)
+
+
+def _not_in_dictionary(session: Session, phrases: list[str]) -> list[str]:
+    known = set(
+        session.scalars(
+            select(Card.canonical_text_normalized).where(
+                Card.canonical_text_normalized.in_([normalize_canonical_text(p) for p in phrases])
+            )
+        )
+    )
+    return [p for p in phrases if normalize_canonical_text(p) not in known]
 
 
 def _continued(session: Session, reply_to: int | None) -> SpeakingSession | None:
@@ -422,7 +436,12 @@ def analyse_recording(
         result=result.model_copy(update={"fixes": every_fix}),
         last_focus=last_focus,
     )
-    return RecordingReply(text, session_id=row.id, replaces=replaces)
+    return RecordingReply(
+        text,
+        session_id=row.id,
+        replaces=replaces,
+        suggestions=_not_in_dictionary(session, result.worth_learning),
+    )
 
 
 def should_send(settings: AppSettings, now: datetime, day: LocalDay, recorded_today: bool) -> bool:
