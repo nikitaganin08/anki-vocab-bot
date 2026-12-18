@@ -193,7 +193,7 @@ Validation rules:
 - for multi-token canonical text, the first example or at least one chunk must reference it
 - `word_family` has at most 3 items
 - `frequency` must be in range `0..10`; the prompt anchors it to word rank in general English (10 = top 1000, 8 = top 5000, 5 = top 20000, 3 = specialist or literary, 0 = never used) and tells the model to use the whole scale. It is still the model's estimate, and cards stored before this keep their old, generous values (most 7-9)
-- `common_synonym` is a clearly more common English word or short expression with the same main meaning, or `null` (also when it equals `canonical_text` or contains Cyrillic); stored on the card and used only by the rare-word prompt
+- `common_synonym` is a clearly more common English word or short expression with the same main meaning, or `null` (also when it equals `canonical_text` or contains Cyrillic, and dropped by code when `frequency >= 7` and the card is not `british`, `COMMON_FREQUENCY`); stored on the card and used only by the rare-word prompt
 - the learner studies American English: US spelling everywhere (`colour` → `color`), Russian input maps to the American word (лифт → `elevator`), `frequency` is rated by American usage; an English Britishism stays `canonical_text` with `british = true` and the American equivalent as `common_synonym` (`lorry` → `truck`), a British spelling alone is not one. The sentence check, speaking feedback and `/find` also treat British-only words and spellings as fixes or avoid them
 - the prompt tells the LLM to reject function words on their own (articles, pronouns, auxiliaries, prepositions, conjunctions)
 
