@@ -22,6 +22,7 @@ IssueCategory = Literal[
 ]
 ISSUE_CATEGORIES: tuple[str, ...] = get_args(IssueCategory)
 MAX_FIXES = 20  # a sanity cap; all real mistakes are stored, the chat shows the top ones
+MAX_WORTH_LEARNING = 3
 
 
 class SpeakingTopic(BaseModel):
@@ -65,6 +66,8 @@ class SpeakingFeedback(BaseModel):
     natural_version: str | None = None
     next_time: str = Field(min_length=1, max_length=300)
     focus_check: Literal["better", "same", "worse"] | None = None
+    # Phrases from the fixes and the natural version worth a card; offered as "Add" buttons.
+    worth_learning: list[str] = Field(default_factory=list)
 
     model_config = ConfigDict(extra="forbid")
 
@@ -72,6 +75,16 @@ class SpeakingFeedback(BaseModel):
     @classmethod
     def normalize(cls, value: str | None) -> str | None:
         return _clean(value)
+
+    @field_validator("worth_learning")
+    @classmethod
+    def normalize_worth_learning(cls, value: list[str]) -> list[str]:
+        unique: dict[str, str] = {}
+        for item in value:
+            cleaned = _clean(item)
+            if cleaned:
+                unique.setdefault(cleaned.casefold(), cleaned)
+        return list(unique.values())[:MAX_WORTH_LEARNING]
 
 
 class SpeakingRejected(BaseModel):

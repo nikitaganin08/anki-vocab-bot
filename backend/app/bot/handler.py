@@ -416,7 +416,11 @@ class TelegramRecordingHandler:
             logger.exception("Speaking analysis failed")
             await message.reply(RECORDING_FAILED, reply_markup=RETRY_KEYBOARD)
             return
-        sent = await message.answer(reply.text, parse_mode="HTML")
+        sent = await message.answer(
+            reply.text,
+            parse_mode="HTML",
+            reply_markup=build_candidates_keyboard(reply.suggestions),
+        )
         if reply.session_id is not None:
             await asyncio.to_thread(self.remember_feedback, reply.session_id, sent.message_id)
         if reply.replaces is not None:
